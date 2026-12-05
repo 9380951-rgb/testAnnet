@@ -31,8 +31,8 @@ canvas{image-rendering:pixelated}
 .jolt #world{animation:jolt .22s steps(3)}
 @keyframes jolt{0%{translate:0 0}33%{translate:-6px 4px}66%{translate:6px -4px}100%{translate:0 0}}
 .ab{position:absolute}
-.pf{box-shadow:0 -4px 0 #3b2416,0 4px 0 #3b2416,-4px 0 0 #3b2416,4px 0 0 #3b2416,inset 0 4px 0 #fffaf0,inset 0 -4px 0 #e8cf9a,0 12px 0 rgba(0,0,0,.45)}
-.hud{left:24px;top:24px;width:396px;padding:18px 20px;font-size:var(--hint);background:rgba(22,13,22,.88);box-shadow:0 -4px 0 #4a2e1c,0 4px 0 #4a2e1c,-4px 0 0 #4a2e1c,4px 0 0 #4a2e1c,inset 0 4px 0 rgba(255,255,255,.06);display:flex;flex-direction:column;gap:10px;z-index:4}
+.pf{box-shadow:0 0 0 4px #3b2416,inset 0 4px 0 #fffaf0,inset 0 -4px 0 #e8cf9a,0 12px 0 rgba(0,0,0,.45)}
+.hud{left:24px;top:24px;width:396px;padding:18px 20px;font-size:var(--hint);background:rgba(22,13,22,.88);box-shadow:0 0 0 4px #4a2e1c,inset 0 4px 0 rgba(255,255,255,.06);display:flex;flex-direction:column;gap:10px;z-index:4}
 .logo{font-size:var(--logo);color:#ffcf3f;text-shadow:3px 0 #3b2416,-3px 0 #3b2416,0 3px #3b2416,0 -3px #3b2416,3px 3px #3b2416,-3px -3px #3b2416,3px -3px #3b2416,-3px 3px #3b2416,0 7px #120a0e}
 .purr{animation:purr 4.5s ease-out infinite;color:#d8c8d2;font-size:18px;z-index:2}
 @keyframes purr{0%{opacity:0;transform:translateY(0)}20%{opacity:.9}70%,100%{opacity:0;transform:translateY(-28px)}}
@@ -64,7 +64,7 @@ canvas{image-rendering:pixelated}
   </div>
 
   <canvas id="fx" width="1280" height="800" style="position:absolute;left:0;top:0;width:1280px;height:800px;pointer-events:none;z-index:5"></canvas>
-  <div id="toast" class="ab px" style="left:448px;top:730px;transform:translateX(-50%);background:#ffcf3f;color:#3b2416;font-size:12px;padding:16px 20px;z-index:8;display:none;white-space:nowrap;box-shadow:0 -4px 0 #3b2416,0 4px 0 #3b2416,-4px 0 0 #3b2416,4px 0 0 #3b2416"></div>
+  <div id="toast" class="ab px" style="left:448px;top:730px;transform:translateX(-50%);background:#ffcf3f;color:#3b2416;font-size:12px;padding:16px 20px;z-index:8;display:none;white-space:nowrap;box-shadow:0 0 0 4px #3b2416"></div>
   </div>
   <div class="ab hud">
     <div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap">
@@ -80,12 +80,12 @@ canvas{image-rendering:pixelated}
 .phead{flex:none;display:flex;align-items:center;gap:14px;padding:14px 20px;background:#7a4626;box-shadow:inset 0 4px 0 #9a5e34,inset 0 -4px 0 #4f2c16}
 .phead h2{margin:0;font-size:var(--title);color:#ffcf3f;text-shadow:2px 2px 0 #3b2416;flex:1}
 .btn{display:flex;align-items:center;justify-content:center;gap:10px;min-height:var(--btnh);padding:14px 18px;border:0;font:var(--btn)/1.5 'Press Start 2P',monospace;color:#3b2416;background:#ffcf3f;cursor:pointer;text-decoration:none;text-align:center;
-  box-shadow:0 -4px 0 #3b2416,0 4px 0 #3b2416,-4px 0 0 #3b2416,4px 0 0 #3b2416,inset 0 4px 0 #ffe98a,inset 0 -6px 0 #d99a17,0 10px 0 rgba(0,0,0,.35)}
+  box-shadow:0 0 0 4px #3b2416,inset 0 4px 0 #ffe98a,inset 0 -6px 0 #d99a17,0 10px 0 rgba(0,0,0,.35)}
 .btn:hover{background:#ffd95c}
-.btn:active{transform:translateY(4px);box-shadow:0 -4px 0 #3b2416,0 4px 0 #3b2416,-4px 0 0 #3b2416,4px 0 0 #3b2416,inset 0 4px 0 #ffe98a,inset 0 -6px 0 #d99a17}
+.btn:active{transform:translateY(4px);box-shadow:0 0 0 4px #3b2416,inset 0 4px 0 #ffe98a,inset 0 -6px 0 #d99a17}
 .btn:focus-visible{outline:3px dashed #3b2416;outline-offset:8px}
-.btn:disabled,.btn[aria-disabled=true]{background:#cdbfa8;color:#6b5a4a;cursor:not-allowed;box-shadow:0 -4px 0 #3b2416,0 4px 0 #3b2416,-4px 0 0 #3b2416,4px 0 0 #3b2416,inset 0 4px 0 #ddd2bf,inset 0 -6px 0 #b3a58e}
-.btn.alt{background:#fff1cf;box-shadow:0 -4px 0 #3b2416,0 4px 0 #3b2416,-4px 0 0 #3b2416,4px 0 0 #3b2416,inset 0 4px 0 #fffaf0,inset 0 -6px 0 #dcc08a,0 10px 0 rgba(0,0,0,.35)}
+.btn:disabled,.btn[aria-disabled=true]{background:#cdbfa8;color:#6b5a4a;cursor:not-allowed;box-shadow:0 0 0 4px #3b2416,inset 0 4px 0 #ddd2bf,inset 0 -6px 0 #b3a58e}
+.btn.alt{background:#fff1cf;box-shadow:0 0 0 4px #3b2416,inset 0 4px 0 #fffaf0,inset 0 -6px 0 #dcc08a,0 10px 0 rgba(0,0,0,.35)}
 .btn.alt:hover{background:#fff7e2}
 .btn.sm{min-height:0;padding:10px 12px;font-size:calc(var(--btn) * .75)}
 .lbl{display:flex;flex-direction:column;gap:8px;font-size:var(--body);font-weight:600}
@@ -98,6 +98,9 @@ canvas{image-rendering:pixelated}
 .wn{font-size:var(--name);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wl a{font-size:var(--small);color:#8a3b12}.muted{font-size:var(--small);color:#6b5646}
 .x{flex:none;width:calc(var(--btnh) * .65);height:calc(var(--btnh) * .65);min-height:0;padding:0}
+/* заокруглені рамки: обводка — тінь із spread (0 0 0 4px), бо вона, на відміну від зсунутих тіней, іде за border-radius */
+.pf{border-radius:18px;overflow:hidden}.hud{border-radius:16px}#toast{border-radius:12px}
+.btn{border-radius:12px}.btn.x,.btn.sm{border-radius:10px}.inp{border-radius:10px}.ava{border-radius:12px}
 .foot{flex:none;padding:18px 20px 22px;border-top:4px solid #3b2416;display:flex;flex-direction:column;gap:18px;background:#f7e2b4}
 #sheetBtn,#summary{display:none}
 .port #sheetBtn{display:flex}
@@ -173,7 +176,7 @@ canvas{image-rendering:pixelated}
   <div id="intro" class="ab" style="inset:0;background:rgba(12,7,14,.72);display:flex;align-items:center;justify-content:center;z-index:10">
     <div class="pf dlg" style="width:760px;background:#fff1cf;padding:32px;display:flex;flex-direction:column;gap:26px">
       <div style="display:flex;gap:24px;align-items:flex-start">
-        <div style="flex:none;width:112px;height:112px;background:#3a2530;display:grid;place-items:center;box-shadow:0 0 0 4px #3b2416,inset 0 4px 0 #4e3240">
+        <div class="ava" style="flex:none;width:112px;height:112px;background:#3a2530;display:grid;place-items:center;box-shadow:0 0 0 4px #3b2416,inset 0 4px 0 #4e3240">
           <svg id="face" width="96" height="80" viewBox="0 0 12 10" shape-rendering="crispEdges" aria-hidden="true"></svg>
         </div>
         <div style="flex:1">
