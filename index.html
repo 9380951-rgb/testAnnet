@@ -375,78 +375,104 @@ function drawScene() {
   drawLights();
 }
 
-/* ---------- ялинка: 120×150, збільшено ×4; пухнасті гілки з купок хвої ---------- */
+/* ---------- ялинка: 120×150, збільшено ×4; яруси гілок, що звисають, з тінями ---------- */
 const tcv = $('treeCv'), tg = tcv.getContext('2d');
 const tStatic = document.createElement('canvas'); tStatic.width = 120; tStatic.height = 150;
-const GREENS = ['#062618', '#0b3d24', '#11572f', '#187539', '#219545', '#36b653', '#63d46a', '#a6ef8e'];
+const GREENS = ['#03140d', '#072718', '#0c3a22', '#13502e', '#1b693a', '#278446', '#3fa055', '#79c46a'];
 const treeLights = [];
+const treeHW = new Array(150).fill(0);           // напівширина хвої в кожному рядку
+const treeMask = new Uint8Array(120 * 150);      // 1 — там, де є хвоя
 (function drawTree() {
-  const TW = 120, TH = 150, buf = new Int8Array(TW * TH).fill(-1);
-  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const cone = y => 3 + (y - 14) / 118 * 55;
-  // одна купка хвої: світла згори-зліва, темна знизу, з кошлатим краєм
-  const blob = (cx, cy, rx, ry) => {
-    for (let y = Math.floor(cy - ry - 2); y <= cy + ry + 2; y++) for (let x = Math.floor(cx - rx - 2); x <= cx + rx + 2; x++) {
-      if (x < 0 || x >= TW || y < 0 || y >= TH) continue;
-      const nx = (x - cx) / rx, ny = (y - cy) / ry;
-      const edge = nx * nx + ny * ny + (hash(x, y) - .5) * .55 + (ny > .3 ? Math.abs(Math.sin(x * 1.7)) * .35 : 0);
-      if (edge > 1) continue;
-      let v = 3.9 - nx * 1.2 - ny * 2.4 + (hash(x * 3 + 5, y * 7) - .5) * .7;
-      if (ny > .45) v -= 1.4;
-      if (edge > .72 && ny > -.1) v = 1;
-      buf[y * TW + x] = Math.max(1, Math.min(7, Math.round(v)));
+  const TW = 120, TH = 150, buf = new Int8Array(TW * TH).fill(-1), own = new Int8Array(TW * TH).fill(-1);
+  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const N = 7;
+  const yb = i => 24 + i * 17.4;                         // низ ярусу
+  const yt = i => i === 0 ? 10 : yb(i - 1) - 10;         // верх ярусу (ховається під верхнім)
+  const W = i => 9 + i * 7.6 + (i === N - 1 ? 2 : 0);    // напівширина ярусу внизу
+  // яруси малюємо знизу вгору: верхні гілки лягають поверх нижніх і кидають на них тінь
+  for (let i = N - 1; i >= 0; i--) {
+    const top = yt(i), bot = yb(i), w = W(i), w0 = i === 0 ? .5 : w * .38;
+    // кінчики гілок, що звисають уздовж нижнього краю
+    const k = 3 + i, tips = [];
+    for (let j = 0; j < k; j++) tips.push(-w + (j + .5) * (2 * w / k) + (rnd() - .5) * w / k * .6);
+    const tipDrop = tips.map(() => 2.5 + rnd() * 2.5);
+    const edgeY = x => {
+      let best = 99, drop = 0;
+      tips.forEach((tx, j) => { const d = Math.abs(x - tx); if (d < best) { best = d; drop = tipDrop[j]; } });
+      const span = w / k;
+      return bot - 2 + drop * Math.max(0, 1 - best / (span * .55)) + Math.abs(x) / w * 2 + (hash(x * 7, i) - .5) * 1.4;
+    };
+    const hwAt = y => {
+      const t = Math.max(0, (y - top) / (bot - top));
+      const base = w0 + (w - w0) * Math.pow(Math.min(1, t), .75);
+      // зубчасті боки: пучки хвої стирчать назовні
+      return base + ((Math.floor(y) % 4) < 2 ? 1 : -.5) + (hash(Math.floor(y), i * 13) - .5) * 1.6;
+    };
+    const painted = [];
+    for (let y = Math.floor(top); y <= bot + 6; y++) {
+      if (y < 0 || y >= TH) continue;
+      const hw = hwAt(y);
+      for (let x = -Math.ceil(hw); x <= Math.ceil(hw); x++) {
+        if (Math.abs(x) > hw || y > edgeY(x)) continue;
+        const px = 60 + x; if (px < 0 || px >= TW) continue;
+        const nx = x / Math.max(1, hw), t = (y - top) / Math.max(1, edgeY(x) - top);
+        // світло зліва-згори; кінчики гілок світліші, глибина біля стовбура темніша
+        let v = 1.3 + t * 3.4 - nx * 1.1 - nx * nx * .6;
+        if (Math.abs(x) < 3 && t < .6) v -= 1.2;
+        // штрихи хвої: униз і назовні від стовбура
+        const sx = x < 0 ? -1 : 1, p = Math.round(Math.abs(x) * .7 - y * .7), q = Math.floor((Math.abs(x) * .7 + y * .7) / 2);
+        v += (hash(p * 5 + i, q) - .5) * 1.6 + (p % 3 === 0 ? .6 : 0) * (sx < 0 ? 1 : .5);
+        const e = edgeY(x) - y;
+        if (e < 1) v += .6;                                    // самий кінчик ловить світло
+        buf[y * TW + px] = Math.max(0, Math.min(7, Math.round(v)));
+        own[y * TW + px] = i; painted.push(px, y);
+      }
     }
-  };
+    // тінь від цього ярусу на нижній
+    for (let x = -Math.ceil(w) - 1; x <= Math.ceil(w) + 1; x++) {
+      const px = 60 + x; if (px < 0 || px >= TW) continue;
+      let ey = -1; for (let y = TH - 1; y >= 0; y--) if (own[y * TW + px] === i) { ey = y; break; }
+      if (ey < 0) continue;
+      for (let d = 1; d <= 4; d++) { const o = (ey + d) * TW + px; if (ey + d < TH && own[o] > i) buf[o] = Math.max(0, buf[o] - (5 - d)); }
+    }
+  }
   // верхівка
-  for (let y = 9; y < 16; y++) for (let x = -1; x <= 1; x++) if (Math.abs(x) <= (y - 9) / 4) buf[y * TW + 60 + x] = x < 0 ? 5 : 3;
-  // яруси купок: зверху вниз, нижні лягають поверх верхніх
-  for (let y = 14; y <= 126; y += 5) {
-    const hw = cone(y), r = 3.6 + (y - 14) / 112 * 5.6;
-    const n = Math.max(1, Math.round(hw * 2 / (r * 1.6)));
-    const xs = [];
-    for (let i = 0; i < n; i++) xs.push((n === 1 ? 0 : -hw + (i + .5) * (2 * hw / n)) + (rnd() - .5) * r * .7);
-    xs.sort((a, b) => Math.abs(b) - Math.abs(a));
-    for (const bx of xs) blob(60 + bx, y + Math.abs(bx) / Math.max(1, hw) * r * .9 + (rnd() - .5) * 1.5, r * 1.35, r * .9);
+  for (let y = 7; y < 12; y++) buf[y * TW + 60] = 5;
+  // голочки-іскринки на освітлених місцях
+  for (let i = 0; i < 260; i++) {
+    const x = Math.floor(rnd() * TW), y = Math.floor(rnd() * 132), v = buf[y * TW + x];
+    if (v >= 4 && v < 7) buf[y * TW + x] = v + 1;
   }
-  // гілочки, що звисають по краях
-  for (let i = 0; i < 26; i++) {
-    const y = 24 + Math.floor(rnd() * 100), side = rnd() < .5 ? -1 : 1, x = 60 + Math.round(side * (cone(y) + 2 + rnd() * 3));
-    for (let k = 0; k < 3; k++) { const px = x - side * k, py = y + k; if (px > 0 && px < TW && py < TH) buf[py * TW + px] = k ? 3 : 2; }
-  }
-  // голочки: короткі світлі штрихи на освітлених місцях
-  for (let i = 0; i < 300; i++) {
-    const x = Math.floor(rnd() * TW), y = Math.floor(rnd() * 132);
-    const v = buf[y * TW + x];
-    if (v >= 4 && buf[(y + 1) * TW + x + 1] >= 3) { buf[y * TW + x] = Math.min(7, v + 1); buf[(y + 1) * TW + x + 1] = v; }
-    else if (v === 2 || v === 3) buf[y * TW + x] = v - 1;
-  }
-  // темний контур по нижніх і бічних краях
+  // темний контур по нижніх і правих краях
   const out = buf.slice();
   for (let y = 1; y < TH - 1; y++) for (let x = 1; x < TW - 1; x++) {
     const v = buf[y * TW + x]; if (v < 0) continue;
     if (buf[(y + 1) * TW + x] < 0 || buf[y * TW + x + 1] < 0) out[y * TW + x] = 0;
-    else if (buf[y * TW + x - 1] < 0) out[y * TW + x] = Math.max(1, v - 2);
+    else if (buf[y * TW + x - 1] < 0) out[y * TW + x] = Math.max(2, v - 1);
   }
   const t = tStatic.getContext('2d'), P = (x, y, col) => { t.fillStyle = col; t.fillRect(x, y, 1, 1); };
-  for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) { const v = out[y * TW + x]; if (v >= 0) P(x, y, GREENS[v]); }
-  const inTree = (x, y) => x >= 0 && x < TW && y >= 0 && y < TH && out[y * TW + x] > 0;
-  // золота намистина-гірлянда: провисає між гілками
-  [[34, 1], [58, -1], [84, 1], [108, -1]].forEach(([y0, dir]) => {
-    const hw = cone(y0 + 6);
-    for (let x = -hw; x <= hw; x++) {
-      const k = (x + hw) / (2 * hw), y = Math.round(y0 + dir * (k - .5) * 14 + Math.sin(k * Math.PI * 3) * 3 + 4);
-      if (inTree(60 + Math.round(x), y) && Math.round(x) % 2 === 0) { P(60 + Math.round(x), y, (Math.round(x) / 2) % 2 ? '#ffd43b' : '#fff2a8'); P(60 + Math.round(x), y + 1, '#b8841a'); }
-    }
-  });
-  // стовбур і спідничка
-  t.fillStyle = '#4e2f1a'; t.fillRect(56, 132, 8, 8); t.fillStyle = '#7a4a2a'; t.fillRect(56, 132, 3, 8);
+  // стовбур і спідничка (під хвоєю)
+  t.fillStyle = '#3e2414'; t.fillRect(56, 126, 8, 14); t.fillStyle = '#6a3f22'; t.fillRect(56, 126, 3, 14);
   for (let y = 138; y < 149; y++) { const hw = 26 + (y - 138); for (let x = -hw; x <= hw; x++) P(60 + x, y, y > 146 ? ((x + 60) % 4 ? '#f0e8dc' : '#c8bca8') : ((x + 60) % 7 < 2 ? '#861f2a' : y === 138 ? '#c8404a' : '#b02a36')); }
+  for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) {
+    const v = out[y * TW + x]; if (v < 0) continue;
+    P(x, y, GREENS[v]); if (v > 0) { treeMask[y * TW + x] = 1; treeHW[y] = Math.max(treeHW[y], Math.abs(x - 60)); }
+  }
+  const inTree = (x, y) => x >= 0 && x < TW && y >= 0 && y < TH && treeMask[y * TW + x] === 1;
+  // золота намистина-гірлянда: провисає дугами по ярусах
+  for (let i = 1; i < N; i++) {
+    const y0 = yb(i) - 7, hw = W(i) * .82, dir = i % 2 ? 1 : -1;
+    for (let x = -Math.round(hw); x <= hw; x += 2) {
+      const k = (x + hw) / (2 * hw), y = Math.round(y0 - 3 + dir * (k - .5) * 6 + Math.sin(k * Math.PI) * 4);
+      if (inTree(60 + x, y) && inTree(60 + x, y + 1)) { P(60 + x, y, (x / 2) % 2 ? '#ffd43b' : '#fff2a8'); P(60 + x, y + 1, '#b8841a'); }
+    }
+  }
   // зірка
   const STAR = ['.....o.....', '....oyo....', '....oyo....', 'ooooyyyoooo', 'oyyyyWyyyyo', '.oyyyyyyyo.', '..oyyyyyo..', '..oyyoyyo..', '.oyyo.oyyo.', '.ooo...ooo.'];
   STAR.forEach((r, j) => [...r].forEach((ch, i) => { const col = {o: '#c9850f', y: '#ffd43b', W: '#fffbe0'}[ch]; if (col) P(55 + i, j, col); }));
   // місця для вогників
   for (let i = 0; treeLights.length < 52 && i < 2000; i++) {
-    const x = Math.floor(rnd() * TW), y = 16 + Math.floor(rnd() * 116);
+    const x = Math.floor(rnd() * TW), y = 16 + Math.floor(rnd() * 112);
     if (inTree(x, y) && inTree(x - 2, y) && inTree(x + 2, y)) treeLights.push({x, y, c: LCOL[treeLights.length % 5], o: Math.floor(rnd() * 9)});
   }
 })();
@@ -529,10 +555,32 @@ function ballURL(col, pat) {
 }
 const DARK = col => mix(col, '#1a0f1e', .45);
 
-/* місця на гілках: (зсув від центру, y центру кульки) */
-const SLOTS = [[0, 122], [-38, 192], [38, 198], [-74, 256], [0, 250], [72, 262], [-112, 332], [-40, 322], [32, 338], [104, 328],
-  [-150, 404], [-76, 396], [0, 412], [76, 398], [150, 406], [-188, 492], [-112, 482], [-36, 502], [44, 482], [122, 496]];
-const ORDER = [12, 4, 17, 8, 13, 0, 15, 19, 1, 2, 7, 11, 16, 18, 3, 5, 6, 9, 10, 14];
+/* місця на гілках: (зсув від центру, y центру кульки) у пікселях #tree.
+   Розкидані хаотично по всій хвої, і по боках теж. Порядок — «найдальша точка»,
+   тож навіть 3–5 кульок розходяться по різних частинах ялинки. */
+const SLOTS = (() => {
+  let seed = 2025; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const on = (x, y) => { x = Math.round(x); y = Math.round(y); return x >= 0 && x < 120 && y >= 0 && y < 150 && treeMask[y * 120 + x] === 1; };
+  const cand = [];
+  for (let n = 0; cand.length < 900 && n < 20000; n++) {
+    const y = 140 + rnd() * 360, cy = y / 4, hw = treeHW[Math.round(cy)] * 4;
+    if (hw < 30) continue;
+    const dx = (rnd() * 2 - 1) * (hw - 10);
+    // гачок має чіплятися за хвою, а саму кульку може винести трохи за край, як на справжній гілці
+    if (!on(60 + dx / 4, (y - 36) / 4) || !on(60 + dx / 4 * .85, cy)) continue;
+    // у горизонтальній розкладці верхній лівий край ялинки прикриває табличка з назвою
+    if (y < 200 && dx < -6) continue;
+    cand.push([Math.round(dx), Math.round(y)]);
+  }
+  const d2 = (a, b) => (a[0] - b[0]) ** 2 + ((a[1] - b[1]) * 1.15) ** 2;
+  const out = [cand.reduce((b, c) => Math.abs(c[1] - 330) + Math.abs(c[0]) * .5 < Math.abs(b[1] - 330) + Math.abs(b[0]) * .5 ? c : b)];
+  while (out.length < 20) {
+    let best = null, bd = -1;
+    for (const c of cand) { const m = Math.min(...out.map(o => d2(c, o))); if (m > bd) { bd = m; best = c; } }
+    out.push(best);
+  }
+  return out;
+})();
 
 /* ---------- стан ---------- */
 let nextId = 1;
@@ -548,7 +596,7 @@ function hide() {
   S.pos = {}; S.wishes.forEach((w, k) => S.pos[w.id] = {i: idx[k], color: cols[k % cols.length], pat: PATS[Math.floor(Math.random() * 4)]});
 }
 const look = w => S.pos[w.id] || {i: 0, color: COLORS[0], pat: 'plain'};
-const slot = w => { const [dx, y] = SLOTS[ORDER[look(w).i]]; return {left: CX + dx - 22, top: y - 38, sx: OX + CX + dx, sy: OY + y}; };
+const slot = w => { const [dx, y] = SLOTS[look(w).i]; return {left: CX + dx - 22, top: y - 38, sx: OX + CX + dx, sy: OY + y}; };
 let timers = [];
 const later = (fn, ms) => timers.push(setTimeout(fn, ms));
 const FATE_LINES = ['Доля закочує рукави…', 'Гілки тремтять…', 'Хтось тут явно зайвий…', 'Ой, полетіла!', 'Ще трішки…', 'Без жалю, без жалю…'];
