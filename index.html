@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wish БАХ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;500;600;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+/* VOICE: затишна 16-бітна гра, тепла й трохи жартівлива, українською.
+   IDEA: різдвяна кімната зі старої піксельної гри; кіт Мурчик веде гру.
+   PICTURE: детальна піксельна кімната (камін, вікно зі снігом, кіт) приглушена; ялинка й кульки найяскравіші.
+   COLOUR and TYPE: ніч #2b1e27, ялинка #22a24a, пергамент #fff1cf, кнопки #ffcf3f з обводкою #3b2416; Press Start 2P + Pixelify Sans.
+   LAYOUT: артборд 1280×800: сцена ліворуч, меню хотілок праворуч. */
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#0e0910;overflow:hidden}
+body{font:16px/1.4 'Pixelify Sans',system-ui,sans-serif;color:#3b2416;display:grid;place-items:center}
+.px{font-family:'Press Start 2P',monospace}
+canvas{image-rendering:pixelated}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#stage{position:absolute;left:50%;top:50%;width:1280px;height:800px;flex:none;overflow:hidden;user-select:none;background:repeating-linear-gradient(90deg,#2b1e27 0 60px,#21161e 60px 64px);
+  --logo:28px;--status:12px;--hint:20px;--body:18px;--small:16px;--btn:13px;--btnh:60px;--inp:20px;--inph:52px;--name:20px;--title:15px}
+#stage.port{--logo:38px;--status:16px;--hint:27px;--body:26px;--small:21px;--btn:17px;--btnh:80px;--inp:26px;--inph:70px;--name:28px;--title:20px}
+#world{position:absolute;left:0;top:0;width:1280px;height:800px;transform-origin:0 0}
+.port #world{transform:scale(1.25)}
+.jolt #world{animation:jolt .22s steps(3)}
+@keyframes jolt{0%{translate:0 0}33%{translate:-6px 4px}66%{translate:6px -4px}100%{translate:0 0}}
+.ab{position:absolute}
+.pf{box-shadow:0 -4px 0 #3b2416,0 4px 0 #3b2416,-4px 0 0 #3b2416,4px 0 0 #3b2416,inset 0 4px 0 #fffaf0,inset 0 -4px 0 #e8cf9a,0 12px 0 rgba(0,0,0,.45)}
+.hud{left:24px;top:24px;width:396px;padding:18px 20px;font-size:var(--hint);background:rgba(22,13,22,.88);box-shadow:0 -4px 0 #4a2e1c,0 4px 0 #4a2e1c,-4px 0 0 #4a2e1c,4px 0 0 #4a2e1c,inset 0 4px 0 rgba(255,255,255,.06);display:flex;flex-direction:column;gap:10px;z-index:4}
+.logo{font-size:var(--logo);color:#ffcf3f;text-shadow:3px 0 #3b2416,-3px 0 #3b2416,0 3px #3b2416,0 -3px #3b2416,3px 3px #3b2416,-3px -3px #3b2416,3px -3px #3b2416,-3px 3px #3b2416,0 7px #120a0e}
+.purr{animation:purr 4.5s ease-out infinite;color:#d8c8d2;font-size:18px;z-index:2}
+@keyframes purr{0%{opacity:0;transform:translateY(0)}20%{opacity:.9}70%,100%{opacity:0;transform:translateY(-28px)}}
+</style>
+<div id="stage">
+  <div id="world">
+  <canvas id="scene" class="ab" width="320" height="200" style="left:0;top:0;width:1280px;height:800px"></canvas>
+  <div class="ab purr" style="left:140px;top:692px">мрррр…</div>
+
+
+<style>
+#tree{position:absolute;left:208px;top:108px;width:480px;height:600px;transform-origin:50% 100%;transition:transform .6s cubic-bezier(.3,1.9,.5,1);cursor:grab;touch-action:none;z-index:3}
+#tree.drag{transition:none;cursor:grabbing}#tree.shake{animation:shake .16s steps(2) infinite}
+#treeCv{position:absolute;left:0;top:0;width:480px;height:600px}
+.ball{position:absolute;width:44px;height:60px;padding:0;border:0;background:transparent no-repeat 0 0/44px 60px;image-rendering:pixelated;cursor:pointer;transform-origin:50% 0;animation:sway 2.6s ease-in-out infinite}
+.ball:hover{animation-duration:.7s;filter:brightness(1.15)}
+.ball:focus-visible{outline:3px dashed #fff1cf;outline-offset:4px}
+.wild .ball{animation-duration:.33s}
+.ball.chosen{animation:sway 1.6s ease-in-out infinite,glow 1s steps(2) infinite;z-index:3}
+.ball.tremble{animation:tremble .09s steps(2) infinite}
+@keyframes sway{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}}
+@keyframes tremble{0%{transform:translateX(-3px) rotate(-5deg)}100%{transform:translateX(3px) rotate(5deg)}}
+@keyframes glow{0%{filter:none}100%{filter:brightness(1.3) drop-shadow(0 0 12px #ffd43b)}}
+@keyframes shake{0%{transform:rotate(-2deg)}100%{transform:rotate(2deg)}}
+</style>
+  <div id="tree" aria-label="Ялинка: затисни й потруси">
+    <canvas id="treeCv" width="120" height="150"></canvas>
+    <div id="balls"></div>
+  </div>
+
+  <canvas id="fx" width="1280" height="800" style="position:absolute;left:0;top:0;width:1280px;height:800px;pointer-events:none;z-index:5"></canvas>
+  <div id="toast" class="ab px" style="left:448px;top:730px;transform:translateX(-50%);background:#ffcf3f;color:#3b2416;font-size:12px;padding:16px 20px;z-index:8;display:none;white-space:nowrap;box-shadow:0 -4px 0 #3b2416,0 4px 0 #3b2416,-4px 0 0 #3b2416,4px 0 0 #3b2416"></div>
+  </div>
+  <div class="ab hud">
+    <div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap">
+      <div class="px logo">WISH БАХ</div>
+      <div style="font-size:var(--small);color:#c9b7a6">бахни зайві бажання</div>
+    </div>
+    <div id="status" class="px" style="font-size:var(--status);color:#ffcf3f;line-height:1.6"></div>
+    <div id="hint" style="color:#f1e4d4;line-height:1.35"></div>
+  </div>
+
+<style>
+.panel{left:852px;top:28px;width:404px;height:744px;background:#fff1cf;display:flex;flex-direction:column;z-index:6;font-size:var(--body);transition:top .3s steps(6),height .3s steps(6)}
+.phead{flex:none;display:flex;align-items:center;gap:14px;padding:14px 20px;background:#7a4626;box-shadow:inset 0 4px 0 #9a5e34,inset 0 -4px 0 #4f2c16}
+.phead h2{margin:0;font-size:var(--title);color:#ffcf3f;text-shadow:2px 2px 0 #3b2416;flex:1}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;min-height:var(--btnh);padding:14px 18px;border:0;font:var(--btn)/1.5 'Press Start 2P',monospace;color:#3b2416;background:#ffcf3f;cursor:pointer;text-decoration:none;text-align:center;
+  box-shadow:0 -4px 0 #3b2416,0 4px 0 #3b2416,-4px 0 0 #3b2416,4px 0 0 #3b2416,inset 0 4px 0 #ffe98a,inset 0 -6px 0 #d99a17,0 10px 0 rgba(0,0,0,.35)}
+.btn:hover{background:#ffd95c}
+.btn:active{transform:translateY(4px);box-shadow:0 -4px 0 #3b2416,0 4px 0 #3b2416,-4px 0 0 #3b2416,4px 0 0 #3b2416,inset 0 4px 0 #ffe98a,inset 0 -6px 0 #d99a17}
+.btn:focus-visible{outline:3px dashed #3b2416;outline-offset:8px}
+.btn:disabled,.btn[aria-disabled=true]{background:#cdbfa8;color:#6b5a4a;cursor:not-allowed;box-shadow:0 -4px 0 #3b2416,0 4px 0 #3b2416,-4px 0 0 #3b2416,4px 0 0 #3b2416,inset 0 4px 0 #ddd2bf,inset 0 -6px 0 #b3a58e}
+.btn.alt{background:#fff1cf;box-shadow:0 -4px 0 #3b2416,0 4px 0 #3b2416,-4px 0 0 #3b2416,4px 0 0 #3b2416,inset 0 4px 0 #fffaf0,inset 0 -6px 0 #dcc08a,0 10px 0 rgba(0,0,0,.35)}
+.btn.alt:hover{background:#fff7e2}
+.btn.sm{min-height:0;padding:10px 12px;font-size:calc(var(--btn) * .75)}
+.lbl{display:flex;flex-direction:column;gap:8px;font-size:var(--body);font-weight:600}
+.inp{width:100%;height:var(--inph);padding:0 14px;border:0;background:#fffaf0;font:500 var(--inp) 'Pixelify Sans',sans-serif;color:#3b2416;box-shadow:0 0 0 4px #3b2416,inset 0 4px 0 #ecdcb8;outline:none}
+.inp:focus{box-shadow:0 0 0 4px #d99a17,inset 0 4px 0 #ecdcb8}
+.inp::placeholder{color:#9a8670}
+#addArea{display:flex;flex-direction:column;flex:1;min-height:0}
+.wl{flex:1;min-height:0;overflow:auto;padding:4px 20px;scrollbar-width:thin;scrollbar-color:#7a4626 #f3e2bb}
+.wi{display:flex;align-items:center;gap:14px;padding:10px 0;border-bottom:4px dotted #e3cd9c}
+.wn{font-size:var(--name);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wl a{font-size:var(--small);color:#8a3b12}.muted{font-size:var(--small);color:#6b5646}
+.x{flex:none;width:calc(var(--btnh) * .65);height:calc(var(--btnh) * .65);min-height:0;padding:0}
+.foot{flex:none;padding:18px 20px 22px;border-top:4px solid #3b2416;display:flex;flex-direction:column;gap:18px;background:#f7e2b4}
+#sheetBtn,#summary{display:none}
+.port #sheetBtn{display:flex}
+.port .panel:not(.open) #addArea{display:none}
+.port .panel:not(.open) #summary{display:block}
+.port .hud{left:20px;top:20px;width:680px}
+.port .dlg{width:660px!important}.port .dlg .opts{flex-direction:column}
+.port .wcard{width:660px}.port #wOrb{width:154px;height:210px;background-size:154px 210px}
+</style>
+  <section id="panel" class="ab panel pf" aria-label="Мої хотілки">
+    <div class="phead">
+      <svg width="32" height="32" viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true"><path fill="#d23a48" d="M0 2h7v5H0z"/><path fill="#ffcf3f" d="M3 2h1v5H3zM0 3h7v1H0zM1 0h2v2H1zM4 0h2v2H4z"/><path fill="#a82432" d="M0 6h7v1H0z"/></svg>
+      <h2 class="px">МОЇ ХОТІЛКИ <span id="count" style="color:#fff1cf">0/20</span></h2>
+      <button id="sheetBtn" class="btn alt sm" type="button" aria-expanded="false">СПИСОК</button>
+    </div>
+    <div id="summary" style="padding:20px 24px 0"></div>
+    <div id="addArea">
+      <form id="addForm" style="display:flex;flex-direction:column;gap:16px;padding:20px 20px 12px;flex:none">
+        <label class="lbl">Чого бажає душа?<input id="fName" class="inp" maxlength="60" placeholder="Напр., ковзани" autocomplete="off"></label>
+        <label class="lbl">Де продається? (Rozetka, Instagram…)<input id="fLink" class="inp" placeholder="rozetka.com.ua/…" autocomplete="off"></label>
+        <button id="addBtn" class="btn" type="submit" style="margin-top:6px">ПОВІСИТИ НА ЯЛИНКУ</button>
+        <p id="formNote" class="muted" style="margin:4px 0 0;display:none"></p>
+      </form>
+      <div id="sampleNote" class="muted" style="padding:6px 20px 2px">Це приклади. Знімай їх і вішай свої.</div>
+      <div id="list" class="wl"></div>
+    </div>
+    <div class="foot">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+        <span>Режим: <b id="modeName">—</b></span>
+        <button id="modeBtn" class="btn alt sm" type="button">ЗМІНИТИ</button>
+      </div>
+      <button id="fateBtn" class="btn" type="button">ТРУСОНУТИ ЯЛИНКУ</button>
+      <button id="againBtn" class="btn alt" type="button">СПОЧАТКУ</button>
+    </div>
+  </section>
+
+<style>
+#win{inset:0;background:rgba(12,7,14,.78);display:none;align-items:center;justify-content:center;z-index:12}
+.wcard{width:560px;background:#fff1cf;display:flex;flex-direction:column;animation:drop .45s steps(6)}
+.wtop{position:relative;height:calc(var(--btnh) * 3.8);background:#1e1530;overflow:hidden;display:grid;place-items:center;box-shadow:inset 0 -4px 0 #3b2416}
+.rays{position:absolute;left:50%;top:50%;width:760px;height:760px;margin:-380px 0 0 -380px;background:repeating-conic-gradient(rgba(255,207,63,.28) 0 9deg,transparent 9deg 24deg);animation:spin 14s linear infinite;
+  -webkit-mask:radial-gradient(circle,#000 30%,transparent 68%);mask:radial-gradient(circle,#000 30%,transparent 68%)}
+#wOrb{position:relative;width:110px;height:150px;background:no-repeat 0 0/110px 150px;image-rendering:pixelated;animation:popin .6s steps(5) both,glow 1s steps(2) .6s infinite}
+.wbody{padding:20px 28px 24px;display:flex;flex-direction:column;gap:16px;text-align:center}
+#wName{font-size:calc(var(--name) * 1.9);font-weight:700;line-height:1.1;text-wrap:balance;animation:reveal .5s steps(4) .55s both}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes popin{0%{transform:scale(0) translateY(60px)}60%{transform:scale(1.25)}100%{transform:scale(1)}}
+@keyframes drop{0%{transform:translateY(-60px);opacity:0}100%{transform:none;opacity:1}}
+@keyframes reveal{0%{opacity:0;transform:translateY(12px)}100%{opacity:1;transform:none}}
+</style>
+  <!-- переможна кулька -->
+  <div id="win" class="ab" role="dialog" aria-modal="true" aria-labelledby="wName">
+    <div class="wcard pf">
+      <div class="wtop"><div class="rays"></div><div id="wOrb"></div></div>
+      <div class="wbody">
+        <div id="wLabel" class="px" style="font-size:var(--btn);color:#a8461a">ПЕРЕМОЖНА КУЛЬКА!</div>
+        <div>
+          <div class="muted">Усередині ховалося:</div>
+          <div id="wName" style="margin-top:8px"></div>
+          <div id="wDomain" class="muted" style="margin-top:10px"></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:20px;margin-top:4px">
+          <a id="orderBtn" class="btn" href="#" target="_blank" rel="noopener">ЗАМОВИТИ ЗАРАЗ</a>
+          <button id="shareBtn" class="btn alt" type="button">НАТЯКНУТИ БЛИЗЬКИМ</button>
+          <button id="replayBtn" class="btn alt" type="button">ЩЕ РАУНД</button>
+        </div>
+        <div id="wPurr" class="muted"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- привітання від кота Мурчика -->
+  <div id="intro" class="ab" style="inset:0;background:rgba(12,7,14,.72);display:flex;align-items:center;justify-content:center;z-index:10">
+    <div class="pf dlg" style="width:760px;background:#fff1cf;padding:32px;display:flex;flex-direction:column;gap:26px">
+      <div style="display:flex;gap:24px;align-items:flex-start">
+        <div style="flex:none;width:112px;height:112px;background:#3a2530;display:grid;place-items:center;box-shadow:0 0 0 4px #3b2416,inset 0 4px 0 #4e3240">
+          <svg id="face" width="96" height="80" viewBox="0 0 12 10" shape-rendering="crispEdges" aria-hidden="true"></svg>
+        </div>
+        <div style="flex:1">
+          <div class="px" style="font-size:var(--btn);color:#a8461a;margin-bottom:14px">МУРЧИК, СТОРОЖ ЯЛИНКИ</div>
+          <p id="typed" style="margin:0;font-size:calc(var(--hint) * 1.1);line-height:1.4;white-space:pre-line;min-height:7.2em"></p>
+        </div>
+      </div>
+      <div class="opts" style="display:flex;gap:28px">
+        <button class="btn" type="button" data-mode="self" style="flex:1;flex-direction:column;align-items:flex-start;padding:22px;text-align:left;gap:12px">
+          <span>САМ(А) ЛОПАТИМУ</span><span style="font:500 var(--body)/1.35 'Pixelify Sans',sans-serif">Тицяй навмання. Бах, і мінус хотілка. Що вціліє, те й твоє.</span>
+        </button>
+        <button class="btn" type="button" data-mode="fate" style="flex:1;flex-direction:column;align-items:flex-start;padding:22px;text-align:left;gap:12px">
+          <span>ХАЙ ВИРІШИТЬ ДОЛЯ</span><span style="font:500 var(--body)/1.35 'Pixelify Sans',sans-serif">Трусонеш ялинку, і кульки полетять самі. Жодної відповідальності.</span>
+        </button>
+      </div>
+      <div class="muted">Хотілки вішаються в меню, до 20 штук.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const stage = $('stage'), treeEl = $('tree');
+const MAX = 20, CX = 240, OX = 208, OY = 108;
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- допоміжне ---------- */
+const hash = (x, y) => { let h = (x * 374761393 + y * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
+const mix = (a, b, t) => { const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); const A = p(a), B = p(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const domain = h => { try { return new URL(h).hostname.replace(/^www\./, ''); } catch (e) { return ''; } };
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const plural = (n, a, b, c) => { const m = n % 10, h = n % 100; return m === 1 && h !== 11 ? a : m >= 2 && m <= 4 && (h < 10 || h >= 20) ? b : c; };
+/* дві розкладки: горизонтальна 1280×800 і вертикальна під телефон 720×H */
+let scale = 1, port = false, W = 1280, H = 800, sheet = false;
+const world = $('world');
+function placePanel() {
+  const pn = $('panel');
+  if (!port) { pn.style.left = pn.style.top = pn.style.width = pn.style.height = ''; return; }
+  const t = sheet ? 290 : 1190;
+  Object.assign(pn.style, {left: '20px', top: t + 'px', width: '680px', height: (H - t - 28) + 'px'});
+  pn.classList.toggle('open', sheet);
+  $('sheetBtn').textContent = sheet ? 'ГОТОВО' : 'СПИСОК';
+  $('sheetBtn').setAttribute('aria-expanded', sheet);
+}
+function fit() {
+  port = innerWidth / innerHeight < .9;
+  W = port ? 720 : 1280;
+  H = port ? Math.round(Math.min(1720, Math.max(1520, 720 * innerHeight / innerWidth))) : 800;
+  Object.assign(stage.style, {width: W + 'px', height: H + 'px'});
+  stage.classList.toggle('port', port);
+  world.style.left = port ? '-200px' : '0'; world.style.top = port ? '200px' : '0';
+  placePanel();
+  scale = Math.min(innerWidth / W, innerHeight / H, 1.4);
+  stage.style.transform = `translate(-50%,-50%) scale(${scale})`;
+}
+addEventListener('resize', fit); fit();
+
+/* ---------- кімната: малюється в 320×200, збільшено ×4 ---------- */
+const sc = $('scene'), g = sc.getContext('2d');
+const bg = document.createElement('canvas'); bg.width = 320; bg.height = 200;
+let c = bg.getContext('2d');
+const R = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
+const bitmap = (rows, pal, x, y) => rows.forEach((r, j) => [...r].forEach((ch, i) => { if (pal[ch]) R(x + i, y + j, 1, 1, pal[ch]); }));
+
+function drawRoom() {
+  // стіна: дерев'яні панелі
+  for (let y = 0; y < 120; y++) for (let x = 0; x < 320; x++) {
+    let col = x % 16 === 0 ? '#21161e' : x % 16 === 1 ? '#33242f' : '#2b1e27';
+    if (col === '#2b1e27' && hash(x, y) < .05) col = '#2f2129';
+    R(x, y, 1, 1, col);
+  }
+  // нижні панелі
+  R(0, 120, 320, 48, '#251a21'); R(0, 120, 320, 3, '#4a3533'); R(0, 123, 320, 1, '#1b1217');
+  for (let k = 0; k < 10; k++) { const x = 4 + k * 32; R(x, 128, 24, 32, '#1f151b'); R(x + 1, 129, 22, 30, '#2a1d24'); R(x + 1, 129, 22, 1, '#33242c'); }
+  R(0, 162, 320, 6, '#3a2a2c'); R(0, 162, 320, 1, '#4b3838');
+  // підлога: дошки
+  for (let r = 0; r < 8; r++) {
+    const y = 168 + r * 4;
+    for (let x = 0; x < 320; x++) R(x, y, 1, 4, ['#3b2720', '#36231d', '#402b22'][Math.floor(hash(Math.floor((x + r * 37) / 48), r) * 3)]);
+    R(0, y, 320, 1, '#2a1a16');
+    for (let x = (r * 37) % 48; x < 320; x += 48) R(x, y, 1, 4, '#2a1a16');
+  }
+  // камін: цегла
+  for (let y = 0; y < 164; y += 4) for (let x = 8 - (y / 4 % 2) * 4; x < 68; x += 8) {
+    const x0 = Math.max(8, x), x1 = Math.min(66, x + 8);
+    if (x1 <= x0) continue;
+    R(x0, y, x1 - x0, 4, '#2e1d1a');
+    R(x0, y, x1 - x0 - 1, 3, ['#5a3529', '#633b2d', '#4f2f25', '#6b4230'][Math.floor(hash(x, y) * 4)]);
+  }
+  R(66, 0, 2, 164, '#1b1115');
+  // вінок
+  for (let y = 60; y < 86; y++) for (let x = 25; x < 51; x++) {
+    const d = Math.hypot(x - 37.5, y - 72.5);
+    if (d >= 6.5 && d <= 11.5) R(x, y, 1, 1, ['#1d4f2c', '#2a6e3a', '#3a8e48', '#2a6e3a'][Math.floor(hash(x, y) * 4)]);
+  }
+  [[30, 66], [44, 68], [33, 79], [43, 78], [29, 74], [46, 73]].forEach(([x, y]) => { R(x, y, 2, 2, '#c8323a'); R(x, y, 1, 1, '#ff7a7a'); });
+  R(34, 82, 8, 4, '#b0283a'); R(36, 86, 2, 4, '#8a1f2e'); R(39, 86, 2, 4, '#8a1f2e'); R(37, 83, 2, 2, '#ff5a6a');
+  // полиця
+  R(2, 100, 70, 2, '#8a5e3c'); R(2, 102, 70, 4, '#5e3e27'); R(2, 106, 70, 1, '#2a1a14');
+  R(10, 107, 4, 5, '#4e331f'); R(60, 107, 4, 5, '#4e331f');
+  // гірлянда з хвої на полиці
+  for (let x = 3; x < 71; x++) { const h = 2 + Math.floor(hash(x, 7) * 3); R(x, 100 - h, 1, h, hash(x, 9) < .5 ? '#2a6e3a' : '#1f5530'); }
+  // панчохи
+  [[18, '#a8323a'], [34, '#2f7a48'], [50, '#b04a2a']].forEach(([x, col]) => {
+    R(x, 108, 7, 3, '#e8e0d0'); R(x, 109, 7, 1, '#cfc4b0'); R(x + 1, 111, 5, 11, col); R(x + 1, 122, 9, 4, col);
+    R(x + 7, 125, 3, 1, mix(col, '#000000', .35)); R(x + 1, 116, 5, 1, '#e8e0d0'); R(x + 5, 111, 1, 11, mix(col, '#000000', .3));
+  });
+  // топка
+  R(18, 126, 40, 40, '#3e2e2c'); R(20, 128, 36, 38, '#0e080a');
+  for (let y = 130; y < 160; y += 4) for (let x = 20 + (y / 2 % 4); x < 56; x += 8) R(x, y, 6, 3, '#1c0f0d');
+  R(18, 126, 40, 1, '#5a4744');
+  // поріг
+  R(2, 164, 72, 6, '#4a3d3d'); R(2, 164, 72, 1, '#62524f'); R(2, 169, 72, 1, '#2a2020');
+  // вікно
+  R(156, 12, 70, 2, '#8a6a3a');
+  R(168, 18, 50, 80, '#4a3326');
+  const sky = ['#0f1636', '#131c44', '#18224e', '#1d2a5a'];
+  for (let y = 22; y < 94; y++) R(172, y, 42, 1, sky[Math.min(3, Math.floor((y - 22) / 14))]);
+  for (let i = 0; i < 26; i++) { const x = 172 + Math.floor(hash(i, 3) * 42), y = 22 + Math.floor(hash(i, 5) * 40); R(x, y, 1, 1, i % 4 ? '#8a96c8' : '#f0f0ff'); }
+  for (let x = 172; x < 214; x++) {
+    const h1 = 70 + Math.round(Math.sin(x * .12) * 4 + Math.sin(x * .31) * 2); R(x, h1, 1, 94 - h1, '#5a6a98');
+    const h2 = 80 + Math.round(Math.sin(x * .2 + 1) * 3); R(x, h2, 1, 94 - h2, '#a9b6d8'); R(x, h2, 1, 1, '#d6def2');
+  }
+  [[178, 82, 7], [190, 76, 9], [205, 80, 8], [211, 84, 5]].forEach(([x, y, h]) => {
+    for (let k = 0; k < h; k++) { const w = Math.floor(k / 2); R(x - w, y - h + k, w * 2 + 1, 1, k % 3 === 0 ? '#c8d2ec' : '#16243c'); }
+    R(x, y, 1, 3, '#2a1e1e');
+  });
+  R(172, 90, 42, 4, '#dfe6f6'); R(172, 90, 42, 1, '#f4f7ff');
+  R(192, 22, 2, 72, '#4a3326'); R(172, 56, 42, 2, '#4a3326'); R(192, 22, 1, 72, '#5e4232');
+  R(164, 96, 58, 4, '#5a3e2c'); R(164, 96, 58, 1, '#7a5a3e');
+  // штори
+  [[158, 12], [214, 10]].forEach(([x, w]) => { for (let i = 0; i < w; i++) R(x + i, 14, 1, 96, i % 3 === 0 ? '#45141a' : i % 3 === 1 ? '#5e1d24' : '#6e252c'); R(x, 68, w, 3, '#c9932f'); });
+  // гірлянда над вікном
+  for (let x = 160; x < 224; x++) { const y = 15 + Math.round(Math.abs(Math.sin((x - 160) * .1)) * 3); R(x, y, 1, 3, hash(x, 2) < .5 ? '#2a6e3a' : '#1f5530'); }
+  // килим
+  R(8, 178, 66, 18, '#4a1b20'); R(6, 180, 70, 14, '#4a1b20');
+  R(10, 180, 62, 14, '#6a2a2c'); R(12, 182, 58, 10, '#5a2226');
+  for (let x = 16; x < 68; x += 8) { R(x, 186, 2, 2, '#9a5a34'); R(x + 4, 184, 1, 1, '#9a5a34'); R(x + 4, 189, 1, 1, '#9a5a34'); }
+  // подарунки під ялинкою
+  const gift = (x, y, w, h, col, rib) => {
+    R(x, y, w, h, col); R(x, y, w, 1, mix(col, '#ffffff', .25)); R(x + w - 2, y, 2, h, mix(col, '#000000', .3));
+    R(x + (w >> 1) - 1, y, 2, h, rib); R(x, y + 3, w, 2, rib);
+    R(x + (w >> 1) - 4, y - 3, 3, 3, rib); R(x + (w >> 1) + 1, y - 3, 3, 3, rib); R(x + (w >> 1) - 1, y - 2, 2, 2, mix(rib, '#000000', .3));
+  };
+  gift(56, 162, 16, 14, '#9a2834', '#e0b040'); gift(70, 168, 12, 10, '#2c6a8a', '#e8e0d0');
+  gift(146, 160, 18, 16, '#2a6a40', '#c8323a'); gift(162, 168, 12, 10, '#c88a2a', '#8a2a34');
+  // горнятко
+  R(14, 177, 7, 7, '#a8323a'); R(14, 177, 7, 1, '#e8e0d0'); R(21, 179, 2, 3, '#a8323a'); R(16, 180, 3, 2, '#e8e0d0'); R(14, 184, 7, 1, '#2a1a16');
+}
+drawRoom();
+
+// тепле світло від каміна і віньєтка
+const glow = document.createElement('canvas'); glow.width = 320; glow.height = 200;
+c = glow.getContext('2d');
+[[96, .035], [74, .04], [54, .045], [36, .05]].forEach(([r, a]) => { c.fillStyle = `rgba(255,140,60,${a})`; for (let y = -r; y <= r; y += 2) { const w = Math.floor(Math.sqrt(r * r - y * y) / 2) * 2; c.fillRect(38 - w, 150 + y, w * 2, 2); } });
+const vig = document.createElement('canvas'); vig.width = 320; vig.height = 200;
+c = vig.getContext('2d');
+for (let y = 0; y < 200; y += 2) for (let x = 0; x < 320; x += 2) {
+  const d = Math.hypot((x - 110) / 170, (y - 110) / 120);
+  const a = d < .7 ? .12 : d < .85 ? .2 : d < 1 ? .28 : .36;
+  c.fillStyle = `rgba(14,8,18,${a})`; c.fillRect(x, y, 2, 2);
+}
+c = g;
+
+const CAT = ['..o..o............', '.opoopo..oooooo...', '.owwwwwooowwwwwwo.', 'owkwwkwwwwwwwwwwso', 'owwwpwwwwwwwwwwsso', 'owwwwwwwwwwwwwwsso', '.owwwwwwwwwwwwssso', '..ossswwwwwwwsssoo', '...oooossssssooo..', '......oooooo......'];
+const CATPAL = {o: '#5a4a50', w: '#ece6da', s: '#c2b8a8', k: '#3a2a30', p: '#e89aa8'};
+const snow = Array.from({length: 46}, () => ({x: 172 + Math.random() * 42, y: 22 + Math.random() * 72, v: .4 + Math.random() * .7, s: Math.random() < .2 ? 2 : 1, ph: Math.random() * 6}));
+const fh = new Array(33).fill(0);
+const LCOL = ['#ff4d6d', '#ffd43b', '#5ad1ff', '#ff9a3c', '#c77dff'];
+let frame = 0;
+
+function drawScene() {
+  frame++;
+  g.drawImage(bg, 0, 0);
+  g.globalAlpha = .85 + Math.random() * .15; g.drawImage(glow, 0, 0); g.globalAlpha = 1;
+  // вогонь
+  for (let i = 0; i < 33; i++) {
+    const x = 22 + i, cd = Math.abs(i - 16) / 16;
+    fh[i] = fh[i] * .5 + ((1 - cd * cd) * 26 * (.55 + Math.random() * .45) + 2) * .5;
+    const h = Math.round(fh[i]);
+    for (let k = 0; k < h; k++) { const f = k / h; g.fillStyle = f < .25 && cd < .5 ? '#fff0a0' : f < .45 ? '#f4c04a' : f < .75 ? '#e5862b' : '#b8441f'; g.fillRect(x, 161 - k, 1, 1); }
+  }
+  if (Math.random() < .6) { g.fillStyle = '#f4c04a'; g.fillRect(26 + Math.floor(Math.random() * 26), 128 + Math.floor(Math.random() * 10), 1, 1); }
+  g.fillStyle = '#5a3622'; g.fillRect(24, 159, 28, 5); g.fillStyle = '#3d2416'; g.fillRect(28, 157, 20, 3); g.fillStyle = '#ff8a3a'; g.fillRect(30, 159, 3, 1); g.fillRect(41, 160, 4, 1);
+  // сніг за вікном
+  g.save(); g.beginPath(); g.rect(172, 22, 42, 68); g.clip(); g.fillStyle = '#e6ecff';
+  for (const f of snow) { f.y += f.v; f.ph += .08; if (f.y > 92) { f.y = 20; f.x = 172 + Math.random() * 42; } g.fillRect(Math.round(f.x + Math.sin(f.ph) * 1.5), Math.round(f.y), f.s, f.s); }
+  g.restore();
+  // вогники гірлянд
+  for (let i = 0, x = 162; x < 224; x += 5, i++) if ((Math.floor(frame / 4) + i) % 3) { g.fillStyle = LCOL[i % 5]; g.fillRect(x, 17 + Math.round(Math.abs(Math.sin((x - 160) * .1)) * 3), 2, 2); }
+  for (let i = 0, x = 6; x < 70; x += 6, i++) if ((Math.floor(frame / 5) + i) % 3) { g.fillStyle = LCOL[(i + 2) % 5]; g.fillRect(x, 97, 1, 2); }
+  // пара з горнятка
+  for (let k = 0; k < 6; k++) { g.fillStyle = `rgba(210,200,220,${.5 - k * .08})`; g.fillRect(16 + Math.round(Math.sin((frame * .3) + k * .9) * 1.2), 175 - k * 2 - (frame % 2), 1, 2); }
+  // кицька: біла з рудою й сірою плямками, спить калачиком і дихає
+  drawCat(frame);
+  g.drawImage(vig, 0, 0);
+  drawLights();
+}
+
+/* ---------- ялинка: 120×150, збільшено ×4; пухнасті гілки з купок хвої ---------- */
+const tcv = $('treeCv'), tg = tcv.getContext('2d');
+const tStatic = document.createElement('canvas'); tStatic.width = 120; tStatic.height = 150;
+const GREENS = ['#062618', '#0b3d24', '#11572f', '#187539', '#219545', '#36b653', '#63d46a', '#a6ef8e'];
+const treeLights = [];
+(function drawTree() {
+  const TW = 120, TH = 150, buf = new Int8Array(TW * TH).fill(-1);
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const cone = y => 3 + (y - 14) / 118 * 55;
+  // одна купка хвої: світла згори-зліва, темна знизу, з кошлатим краєм
+  const blob = (cx, cy, rx, ry) => {
+    for (let y = Math.floor(cy - ry - 2); y <= cy + ry + 2; y++) for (let x = Math.floor(cx - rx - 2); x <= cx + rx + 2; x++) {
+      if (x < 0 || x >= TW || y < 0 || y >= TH) continue;
+      const nx = (x - cx) / rx, ny = (y - cy) / ry;
+      const edge = nx * nx + ny * ny + (hash(x, y) - .5) * .55 + (ny > .3 ? Math.abs(Math.sin(x * 1.7)) * .35 : 0);
+      if (edge > 1) continue;
+      let v = 3.9 - nx * 1.2 - ny * 2.4 + (hash(x * 3 + 5, y * 7) - .5) * .7;
+      if (ny > .45) v -= 1.4;
+      if (edge > .72 && ny > -.1) v = 1;
+      buf[y * TW + x] = Math.max(1, Math.min(7, Math.round(v)));
+    }
+  };
+  // верхівка
+  for (let y = 9; y < 16; y++) for (let x = -1; x <= 1; x++) if (Math.abs(x) <= (y - 9) / 4) buf[y * TW + 60 + x] = x < 0 ? 5 : 3;
+  // яруси купок: зверху вниз, нижні лягають поверх верхніх
+  for (let y = 14; y <= 126; y += 5) {
+    const hw = cone(y), r = 3.6 + (y - 14) / 112 * 5.6;
+    const n = Math.max(1, Math.round(hw * 2 / (r * 1.6)));
+    const xs = [];
+    for (let i = 0; i < n; i++) xs.push((n === 1 ? 0 : -hw + (i + .5) * (2 * hw / n)) + (rnd() - .5) * r * .7);
+    xs.sort((a, b) => Math.abs(b) - Math.abs(a));
+    for (const bx of xs) blob(60 + bx, y + Math.abs(bx) / Math.max(1, hw) * r * .9 + (rnd() - .5) * 1.5, r * 1.35, r * .9);
+  }
+  // гілочки, що звисають по краях
+  for (let i = 0; i < 26; i++) {
+    const y = 24 + Math.floor(rnd() * 100), side = rnd() < .5 ? -1 : 1, x = 60 + Math.round(side * (cone(y) + 2 + rnd() * 3));
+    for (let k = 0; k < 3; k++) { const px = x - side * k, py = y + k; if (px > 0 && px < TW && py < TH) buf[py * TW + px] = k ? 3 : 2; }
+  }
+  // голочки: короткі світлі штрихи на освітлених місцях
+  for (let i = 0; i < 300; i++) {
+    const x = Math.floor(rnd() * TW), y = Math.floor(rnd() * 132);
+    const v = buf[y * TW + x];
+    if (v >= 4 && buf[(y + 1) * TW + x + 1] >= 3) { buf[y * TW + x] = Math.min(7, v + 1); buf[(y + 1) * TW + x + 1] = v; }
+    else if (v === 2 || v === 3) buf[y * TW + x] = v - 1;
+  }
+  // темний контур по нижніх і бічних краях
+  const out = buf.slice();
+  for (let y = 1; y < TH - 1; y++) for (let x = 1; x < TW - 1; x++) {
+    const v = buf[y * TW + x]; if (v < 0) continue;
+    if (buf[(y + 1) * TW + x] < 0 || buf[y * TW + x + 1] < 0) out[y * TW + x] = 0;
+    else if (buf[y * TW + x - 1] < 0) out[y * TW + x] = Math.max(1, v - 2);
+  }
+  const t = tStatic.getContext('2d'), P = (x, y, col) => { t.fillStyle = col; t.fillRect(x, y, 1, 1); };
+  for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) { const v = out[y * TW + x]; if (v >= 0) P(x, y, GREENS[v]); }
+  const inTree = (x, y) => x >= 0 && x < TW && y >= 0 && y < TH && out[y * TW + x] > 0;
+  // золота намистина-гірлянда: провисає між гілками
+  [[34, 1], [58, -1], [84, 1], [108, -1]].forEach(([y0, dir]) => {
+    const hw = cone(y0 + 6);
+    for (let x = -hw; x <= hw; x++) {
+      const k = (x + hw) / (2 * hw), y = Math.round(y0 + dir * (k - .5) * 14 + Math.sin(k * Math.PI * 3) * 3 + 4);
+      if (inTree(60 + Math.round(x), y) && Math.round(x) % 2 === 0) { P(60 + Math.round(x), y, (Math.round(x) / 2) % 2 ? '#ffd43b' : '#fff2a8'); P(60 + Math.round(x), y + 1, '#b8841a'); }
+    }
+  });
+  // стовбур і спідничка
+  t.fillStyle = '#4e2f1a'; t.fillRect(56, 132, 8, 8); t.fillStyle = '#7a4a2a'; t.fillRect(56, 132, 3, 8);
+  for (let y = 138; y < 149; y++) { const hw = 26 + (y - 138); for (let x = -hw; x <= hw; x++) P(60 + x, y, y > 146 ? ((x + 60) % 4 ? '#f0e8dc' : '#c8bca8') : ((x + 60) % 7 < 2 ? '#861f2a' : y === 138 ? '#c8404a' : '#b02a36')); }
+  // зірка
+  const STAR = ['.....o.....', '....oyo....', '....oyo....', 'ooooyyyoooo', 'oyyyyWyyyyo', '.oyyyyyyyo.', '..oyyyyyo..', '..oyyoyyo..', '.oyyo.oyyo.', '.ooo...ooo.'];
+  STAR.forEach((r, j) => [...r].forEach((ch, i) => { const col = {o: '#c9850f', y: '#ffd43b', W: '#fffbe0'}[ch]; if (col) P(55 + i, j, col); }));
+  // місця для вогників
+  for (let i = 0; treeLights.length < 52 && i < 2000; i++) {
+    const x = Math.floor(rnd() * TW), y = 16 + Math.floor(rnd() * 116);
+    if (inTree(x, y) && inTree(x - 2, y) && inTree(x + 2, y)) treeLights.push({x, y, c: LCOL[treeLights.length % 5], o: Math.floor(rnd() * 9)});
+  }
+})();
+const FUR = ['#fffaf2', '#efe7da', '#dad0bf', '#bdb19f', '#978a7a'];
+const GINGER = ['#f7c891', '#e8a768', '#d0884c', '#ae6a38', '#8a5230'];
+const GREY = ['#c9c2c8', '#aaa2aa', '#8c848e', '#6f6874', '#575060'];
+function drawCat(f) {
+  const br = Math.floor(f / 10) % 2 ? .7 : 0, pix = new Map();
+  const set = (x, y, c) => pix.set(x + ',' + y, [x, y, c]);
+  const shade = (nx, ny, x, y) => Math.max(0, Math.min(4, Math.round(1.6 + nx * .8 + ny * 1.5 + (hash(x, y * 5) - .5) * .5)));
+  const ell = (cx, cy, rx, ry, pal) => {
+    for (let y = Math.floor(cy - ry - 1); y <= cy + ry + 1; y++) for (let x = Math.floor(cx - rx - 1); x <= cx + rx + 1; x++) {
+      const nx = (x - cx) / rx, ny = (y - cy) / ry; if (nx * nx + ny * ny > 1) continue;
+      const p = typeof pal === 'function' ? pal(x, y) : pal; set(x, y, p[shade(nx, ny, x, y)]);
+    }
+  };
+  // тулуб з плямками
+  ell(61, 187 - br / 2, 12.5, 6 + br, (x, y) => (x - 64) ** 2 / 20 + (y - 183) ** 2 / 5 < 1 ? GINGER : (x - 70) ** 2 / 6 + (y - 186) ** 2 / 6 < 1 ? GREY : FUR);
+  // хвіст обвиває тулуб спереду
+  for (let a = -.2; a < 2.5; a += .05) {
+    const x = Math.round(61 + 13.5 * Math.cos(a)), y = Math.round(188 + 5.6 * Math.sin(a));
+    set(x, y, a > 1.9 ? GREY[2] : FUR[2]); set(x, y - 1, a > 1.9 ? GREY[1] : FUR[1]);
+  }
+  // голова, щічки й вушка
+  ell(47, 185.5, 5.6, 4.8, FUR);
+  [[43, -1], [51, 1]].forEach(([ex, d]) => {
+    for (let k = 0; k < 4; k++) for (let w = 0; w <= 3 - k; w++) set(ex - d * w + d * 1, 181 - k + 0, k === 0 && w > 0 && w < 3 ? '#e8a0ae' : FUR[1]);
+  });
+  // лапка
+  ell(53, 191, 2.6, 1.4, FUR);
+  // контур
+  const out = [];
+  for (const [x, y] of pix.values()) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!pix.has((x + dx) + ',' + (y + dy))) out.push([x + dx, y + dy]);
+  g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(48, 193, 28, 2);
+  g.fillStyle = '#4e3f46'; out.forEach(([x, y]) => g.fillRect(x, y, 1, 1));
+  for (const [x, y, c] of pix.values()) { g.fillStyle = c; g.fillRect(x, y, 1, 1); }
+  // закриті очі, носик, вуса
+  g.fillStyle = '#3a2a30'; [[44, 185], [45, 186], [46, 185], [48, 185], [49, 186], [50, 185]].forEach(([x, y]) => g.fillRect(x, y, 1, 1));
+  g.fillStyle = '#e48a9c'; g.fillRect(47, 187, 1, 1);
+  g.fillStyle = '#8a7c80'; g.fillRect(47, 188, 1, 1);
+  g.fillStyle = 'rgba(230,225,220,.8)'; [[41, 187], [40, 188], [53, 187], [54, 188]].forEach(([x, y]) => g.fillRect(x, y, 1, 1));
+  g.fillStyle = '#ffe4ea'; g.fillRect(43, 187, 1, 1); g.fillRect(51, 187, 1, 1);
+}
+function drawLights() {
+  tg.clearRect(0, 0, 120, 150); tg.drawImage(tStatic, 0, 0);
+  for (const l of treeLights) {
+    if ((Math.floor(frame / 3) + l.o) % 9 < 6) { tg.fillStyle = l.c; tg.globalAlpha = .35; tg.fillRect(l.x - 1, l.y - 1, 3, 3); tg.globalAlpha = 1; tg.fillRect(l.x, l.y, 1, 1); }
+  }
+  if (Math.floor(frame / 6) % 2) { tg.fillStyle = 'rgba(255,240,160,.5)'; [[60, 0], [54, 4], [66, 4], [60, 11]].forEach(([x, y]) => tg.fillRect(x, y, 1, 1)); }
+}
+drawScene();
+if (!reduce) setInterval(() => { if (!document.hidden) drawScene(); }, 110);
+
+/* ---------- кульки: піксельні спрайти 11×15 ---------- */
+const COLORS = ['#ff3b4e', '#ffc42e', '#38a8ff', '#ff5ec4', '#b46cff', '#ff8a2a', '#3ee0c8', '#e9eefc'];
+const PATS = ['plain', 'band', 'dots', 'zig'];
+const ROWW = [5, 7, 9, 11, 11, 11, 11, 11, 9, 7, 5];
+const inRow = (y, x) => y >= 0 && y < 11 && x >= (11 - ROWW[y]) / 2 && x < (11 + ROWW[y]) / 2;
+const sprites = {};
+function ballURL(col, pat) {
+  const key = col + pat; if (sprites[key]) return sprites[key];
+  const dk = mix(col, '#1a0f1e', .4), rim = mix(col, '#1a0f1e', .68), lt = mix(col, '#ffffff', .42);
+  let r = ''; const px = (x, y, f) => r += `<rect x="${x}" y="${y}" width="1" height="1" fill="${f}"/>`;
+  px(4, 0, '#c9850f'); px(5, 0, '#ffd43b'); px(6, 0, '#c9850f'); px(4, 1, '#c9850f'); px(6, 1, '#c9850f');
+  for (let x = 3; x <= 7; x++) { px(x, 2, x === 3 ? '#fff2a8' : '#ffd43b'); px(x, 3, '#b8841a'); }
+  for (let y = 0; y < 11; y++) for (let x = 0; x < 11; x++) {
+    if (!inRow(y, x)) continue;
+    const edge = !inRow(y - 1, x) || !inRow(y + 1, x) || !inRow(y, x - 1) || !inRow(y, x + 1);
+    const d = (x - 5) / 5.5 * .55 + (y - 5) / 5.5 * .8;
+    let f = d < -.5 ? lt : d > .42 ? dk : col;
+    if (pat === 'band' && (y === 5 || y === 6)) f = y === 5 ? '#ffd43b' : '#d99a17';
+    if (pat === 'zig' && ((y === 4 && x % 2 === 0) || (y === 5 && x % 2 === 1))) f = '#fff3d6';
+    if (pat === 'dots' && [[2, 4], [5, 3], [8, 5], [4, 7], [7, 8], [3, 2]].some(([a, b]) => a === x && b === y)) f = '#fff3d6';
+    if (edge && d > -.3) f = rim;
+    px(x, y + 4, f);
+  }
+  px(3, 6, '#ffffff'); px(4, 6, '#ffffff'); px(3, 7, '#ffffff'); px(8, 12, lt);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 11 15" width="44" height="60" shape-rendering="crispEdges">${r}</svg>`;
+  return sprites[key] = "url('data:image/svg+xml," + encodeURIComponent(svg) + "')";
+}
+const DARK = col => mix(col, '#1a0f1e', .45);
+
+/* місця на гілках: (зсув від центру, y центру кульки) */
+const SLOTS = [[0, 122], [-38, 192], [38, 198], [-74, 256], [0, 250], [72, 262], [-112, 332], [-40, 322], [32, 338], [104, 328],
+  [-150, 404], [-76, 396], [0, 412], [76, 398], [150, 406], [-188, 492], [-112, 482], [-36, 502], [44, 482], [122, 496]];
+const ORDER = [12, 4, 17, 8, 13, 0, 15, 19, 1, 2, 7, 11, 16, 18, 3, 5, 6, 9, 10, 14];
+
+/* ---------- стан ---------- */
+let nextId = 1;
+const mk = (name, href) => ({id: nextId++, name, href, popped: false});
+const S = {
+  phase: 'intro', mode: null, fate: false, tremble: [], pos: {}, mood: '', win: false,
+  wishes: [['Бездротові навушники', 'https://rozetka.com.ua/'], ['Курс малювання', ''], ['Поїздка в Карпати', ''], ['Камера Instax Mini', 'https://rozetka.com.ua/'], ['Настільна гра', ''], ['Теплий светр', 'https://www.instagram.com/']].map(([n, h]) => mk(n, h))
+};
+const alive = () => S.wishes.filter(w => !w.popped);
+const anyPopped = () => S.wishes.some(w => w.popped);
+function hide() {
+  const idx = shuffle(S.wishes.map((_, k) => k)), cols = shuffle(COLORS.slice());
+  S.pos = {}; S.wishes.forEach((w, k) => S.pos[w.id] = {i: idx[k], color: cols[k % cols.length], pat: PATS[Math.floor(Math.random() * 4)]});
+}
+const look = w => S.pos[w.id] || {i: 0, color: COLORS[0], pat: 'plain'};
+const slot = w => { const [dx, y] = SLOTS[ORDER[look(w).i]]; return {left: CX + dx - 22, top: y - 38, sx: OX + CX + dx, sy: OY + y}; };
+let timers = [];
+const later = (fn, ms) => timers.push(setTimeout(fn, ms));
+const FATE_LINES = ['Доля закочує рукави…', 'Гілки тремтять…', 'Хтось тут явно зайвий…', 'Ой, полетіла!', 'Ще трішки…', 'Без жалю, без жалю…'];
+
+/* ---------- малювання інтерфейсу ---------- */
+function render() {
+  const fin = S.phase === 'final', a = alive(), lastId = fin && a[0] ? a[0].id : null, n = S.wishes.length;
+  $('balls').innerHTML = S.wishes.map((w, i) => {
+    if (w.popped) return '';
+    const p = slot(w), L = look(w), cls = w.id === lastId ? 'chosen' : S.tremble.includes(w.id) ? 'tremble' : '';
+    return `<button type="button" class="ball ${cls}" data-id="${w.id}" style="left:${p.left}px;top:${p.top}px;background-image:${ballURL(L.color, L.pat)};animation-delay:${-((w.id * .37) % 2.6).toFixed(2)}s" aria-label="Кулька-сюрприз ${i + 1}"></button>`;
+  }).join('');
+  const locked = anyPopped() || S.fate;
+  $('list').innerHTML = S.wishes.map(w => {
+    const d = domain(w.href);
+    return `<div class="wi"><svg width="24" height="24" viewBox="0 0 6 6" shape-rendering="crispEdges" aria-hidden="true" style="flex:none"><path fill="#d8c6a4" d="M0 2h6v4H0z"/><path fill="#a8461a" d="M2.5 2h1v4h-1zM0 3h6v1H0zM1 0h1.5v2H1zM3.5 0H5v2H3.5z"/></svg>
+      <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span class="wn">${esc(w.name)}</span>
+      ${w.href ? `<a href="${esc(w.href)}" target="_blank" rel="noopener">${esc(d || 'посилання')} ↗</a>` : '<span class="muted">без посилання</span>'}</div>
+      ${locked ? '' : `<button class="btn x" type="button" data-rm="${w.id}" aria-label="Зняти з ялинки: ${esc(w.name)}"><svg width="12" height="12" viewBox="0 0 3 3" shape-rendering="crispEdges" aria-hidden="true"><path fill="#3b2416" d="M0 0h1v1H0zM2 0h1v1H2zM1 1h1v1H1zM0 2h1v1H0zM2 2h1v1H2z"/></svg></button>`}</div>`;
+  }).join('');
+  $('count').textContent = `${n}/${MAX}`;
+  $('addBtn').disabled = n >= MAX || locked;
+  const note = n >= MAX ? 'Ялинка більше не витримає: 20 з 20.' : anyPopped() ? 'Посеред гри нових не вішаємо. Натисни «Спочатку».' : '';
+  $('formNote').textContent = note; $('formNote').style.display = note ? '' : 'none';
+  $('sampleNote').style.display = S.wishes.some(w => w.id <= 6) && !locked ? '' : 'none';
+  const left = a.length;
+  $('status').textContent = `НА ГІЛКАХ: ${left} ${plural(left, 'ТАЄМНИЦЯ', 'ТАЄМНИЦІ', 'ТАЄМНИЦЬ')}` + (anyPopped() ? ` · ЛОПНУЛО ${n - left}` : '');
+  $('modeName').textContent = S.mode === 'fate' ? 'Доля' : S.mode === 'self' ? 'Сам(а)' : '—';
+  $('modeBtn').style.visibility = locked ? 'hidden' : 'visible';
+  $('fateBtn').style.display = S.mode === 'fate' ? '' : 'none';
+  $('fateBtn').disabled = S.fate || left < 2;
+  $('againBtn').style.display = anyPopped() && !S.fate ? '' : 'none';
+  $('hint').textContent = n < 2 ? 'Повісь хоча б дві хотілки: з однієї нема чого обирати.'
+    : S.tremble.length ? 'Двоє лишилось. Хто ж кого?'
+    : S.fate ? S.mood
+    : fin ? 'Вціліла одна! Зараз дізнаємось, що в ній…'
+    : S.mode === 'self' ? 'У кожній кульці сховане бажання, але яке — секрет. Тицяй і бахай. Остання, що вціліє, відкриє своє.'
+    : 'Що в якій кульці — секрет. Затисни ялинку мишкою й потруси як слід, або тисни «Трусонути ялинку».';
+  treeEl.classList.toggle('shake', S.fate);
+  treeEl.classList.toggle('wild', S.fate || !!drag);
+  $('intro').style.display = S.phase === 'intro' ? 'flex' : 'none';
+  $('summary').textContent = `${n} ${plural(n, 'хотілка висить', 'хотілки висять', 'хотілок висить')} на ялинці. Натисни «Список», щоб додати чи зняти.`;
+  const showWin = fin && S.win && a[0];
+  if (showWin && $('win').style.display !== 'flex') {
+    const L = look(a[0]);
+    $('wLabel').textContent = S.mode === 'fate' ? 'ДОЛЯ ПРОМОВИЛА!' : 'ПЕРЕМОЖНА КУЛЬКА!';
+    $('wName').textContent = a[0].name;
+    $('wDomain').textContent = a[0].href ? domain(a[0].href) : 'Посилання не додано, доведеться пошукати';
+    $('wOrb').style.backgroundImage = ballURL(L.color, L.pat).replace('width=%2244%22%20height=%2260%22', '');
+    $('wPurr').textContent = ['Мурчик схвалює. Мур!', 'Мурчик каже: гарний вибір.', 'Мурчик уже чекає на коробку від нього.'][Math.floor(Math.random() * 3)];
+    $('win').style.display = 'flex';
+    setTimeout(() => $('replayBtn').focus(), 50);
+    const ob = $('orderBtn');
+    if (a[0].href) { ob.href = a[0].href; ob.removeAttribute('aria-disabled'); ob.style.pointerEvents = ''; }
+    else { ob.removeAttribute('href'); ob.setAttribute('aria-disabled', 'true'); ob.style.pointerEvents = 'none'; }
+  }
+  if (!showWin) $('win').style.display = 'none';
+}
+
+/* ---------- піксельний вибух: осколки падають на підлогу ---------- */
+const fx = $('fx'), ctx = fx.getContext('2d');
+const WORDS = ['БАХ!', 'ДЗЕНЬ!', 'ХРЯСЬ!', 'БУМ!', 'ПА-ПА!', 'БДИЩ!'];
+let parts = [], raf = 0;
+function burst(x, y, col) {
+  const dk = DARK(col), lt = mix(col, '#ffffff', .4);
+  parts.push({k: 'flash', x, y, life: 8, max: 8});
+  for (let i = 0; i < 44; i++) { const s = [8, 8, 12, 16, 8, 12, 20][i % 7];
+    parts.push({k: 'shard', x: x + (Math.random() - .5) * 36, y: y + (Math.random() - .5) * 36, vx: (Math.random() - .5) * 17, vy: -4 - Math.random() * 10, s, c: i % 7 === 0 ? '#fff3d6' : i % 3 === 0 ? dk : i % 4 === 0 ? lt : col, fl: 692 + Math.random() * 92}); }
+  for (let i = 0; i < 12; i++) { const an = i * Math.PI / 6; parts.push({k: 'ring', x, y, vx: Math.cos(an) * 10, vy: Math.sin(an) * 10, s: 12, c: i % 2 ? '#fff3d6' : '#ffd43b', life: 14, max: 14}); }
+  for (let i = 0; i < 10; i++) { const an = Math.random() * Math.PI * 2; parts.push({k: 'spark', x, y, vx: Math.cos(an) * 4, vy: Math.sin(an) * 4 - 2, s: 8, c: '#fff6c2', life: 28, max: 28}); }
+  parts.push({k: 'text', t: WORDS[Math.floor(Math.random() * WORDS.length)], x: x - 50, y: y - 56, vx: 0, vy: -1.4, c: col, life: 52, max: 52});
+  stage.classList.remove('jolt'); void stage.offsetWidth; stage.classList.add('jolt');
+  run();
+}
+function sparkle(x, y) {
+  for (let i = 0; i < 34; i++) { const an = Math.random() * Math.PI * 2, sp = 1 + Math.random() * 3.5;
+    parts.push({k: 'spark', x, y, vx: Math.cos(an) * sp, vy: Math.sin(an) * sp - 1, s: i % 4 ? 4 : 8, c: i % 3 ? '#ffd43b' : '#fff6c2', life: 64, max: 64}); }
+  run();
+}
+const run = () => { if (!raf) raf = requestAnimationFrame(tick); };
+function tick() {
+  let active = false; const out = [];
+  for (const p of parts) {
+    if (p.k === 'shard') {
+      if (!p.rest) { p.vy += .42; p.x += p.vx; p.y += p.vy;
+        if (p.y >= p.fl) { p.y = p.fl; if (Math.abs(p.vy) > 2.6) { p.vy *= -.35; p.vx *= .55; } else p.rest = true; }
+        active = active || !p.rest; }
+      out.push(p);
+    } else { p.x += p.vx; p.y += p.vy; if (p.k === 'spark') p.vy += .05; p.life--; if (p.life > 0) { out.push(p); active = true; } }
+  }
+  const sh = out.filter(p => p.k === 'shard');
+  parts = sh.length > 320 ? out.filter(p => p.k !== 'shard' || sh.indexOf(p) >= sh.length - 320) : out;
+  ctx.clearRect(0, 0, 1280, 800);
+  for (const p of parts) {
+    ctx.globalAlpha = p.life ? Math.min(1, p.life / p.max * 1.6) : 1;
+    if (p.k === 'flash') {
+      const r = (p.max - p.life + 1) * 12; ctx.fillStyle = '#fff6d0';
+      for (let k = -r; k <= r; k += 8) { const w = r - Math.abs(k); ctx.fillRect(Math.round((p.x - w) / 4) * 4, Math.round((p.y + k) / 4) * 4, Math.round(w / 2) * 4, 8); }
+    } else if (p.k === 'text') {
+      ctx.font = "28px 'Press Start 2P'"; const X = Math.round(p.x), Y = Math.round(p.y);
+      ctx.fillStyle = '#3b2416'; for (const [a, b] of [[-4, 0], [4, 0], [0, -4], [0, 4], [4, 4], [-4, -4], [4, -4], [-4, 4], [0, 8]]) ctx.fillText(p.t, X + a, Y + b);
+      ctx.fillStyle = '#ffcf3f'; ctx.fillText(p.t, X, Y);
+    } else { ctx.fillStyle = p.c; ctx.fillRect(Math.round(p.x / 4) * 4, Math.round(p.y / 4) * 4, p.s, p.s); if (p.k === 'shard' && p.s > 4) { ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(Math.round(p.x / 4) * 4 + p.s - 4, Math.round(p.y / 4) * 4 + p.s - 4, 4, 4); } }
+  }
+  ctx.globalAlpha = 1;
+  raf = active ? requestAnimationFrame(tick) : 0;
+}
+
+/* ---------- гра ---------- */
+function pop(id) {
+  const w = S.wishes.find(w => w.id === id); if (!w || w.popped) return alive().length;
+  const p = slot(w); w.popped = true; burst(p.sx, p.sy, look(w).color); render(); return alive().length;
+}
+function finish() {
+  S.phase = 'final'; S.fate = false; S.tremble = []; S.win = false; sheet = false; placePanel(); render();
+  const a = alive()[0]; if (a) { const p = slot(a); sparkle(p.sx, p.sy); }
+  later(() => { S.win = true; render(); }, 1400);
+}
+function startFate() {
+  if (S.mode !== 'fate' || S.fate || S.phase !== 'play' || alive().length < 2) return;
+  S.fate = true; S.mood = FATE_LINES[0]; render(); later(fateStep, 650);
+}
+function fateStep() {
+  const a = alive();
+  if (a.length <= 1) return finish();
+  if (a.length === 2) {
+    S.tremble = a.map(w => w.id); render();
+    return later(() => { S.tremble = []; pop(a[Math.floor(Math.random() * 2)].id); later(finish, 900); }, 1600);
+  }
+  S.mood = FATE_LINES[1 + Math.floor(Math.random() * (FATE_LINES.length - 1))];
+  pop(a[Math.floor(Math.random() * a.length)].id);
+  later(fateStep, Math.random() < .3 ? 110 + Math.random() * 130 : 340 + Math.random() * 520);
+}
+function reset(toIntro) {
+  timers.forEach(clearTimeout); timers = []; parts = []; ctx.clearRect(0, 0, 1280, 800);
+  S.wishes.forEach(w => w.popped = false); S.fate = false; S.tremble = []; S.win = false;
+  S.phase = toIntro ? 'intro' : 'play'; hide(); render();
+  if (toIntro) type();
+}
+
+/* ---------- привітання з друкарською машинкою ---------- */
+const FACE = ['.o........o.', '.oo......oo.', '.opo....opo.', '.owwoooowwo.', 'owwwwwwwwwwo', 'owwkkwwkkwwo', 'owwwwwwwwwwo', 'owwwwppwwwwo', '.owwwwwwwwo.', '..oooooooo..'];
+$('face').innerHTML = FACE.map((r, j) => [...r].map((ch, i) => CATPAL[ch] ? `<rect x="${i}" y="${j}" width="1" height="1" fill="${CATPAL[ch]}"/>` : '').join('')).join('');
+const INTRO = 'Мур-р, привіт! Бачу, хотілок у тебе більше, ніж іграшок на гілках, а обрати одну ніяк. Знайомо!\nТож я сховав кожне бажання в кульку, і де яке — не знає ніхто. Навіть я.\nЯк будемо вирішувати?';
+let typing = 0;
+function type() {
+  clearInterval(typing); const el = $('typed'); el.setAttribute('aria-label', INTRO);
+  if (reduce) { el.textContent = INTRO; return; }
+  let i = 0; typing = setInterval(() => { i += 2; el.textContent = INTRO.slice(0, i); if (i >= INTRO.length) clearInterval(typing); }, 22);
+}
+$('typed').addEventListener('click', () => { clearInterval(typing); $('typed').textContent = INTRO; });
+
+/* ---------- події ---------- */
+document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => { clearInterval(typing); S.mode = b.dataset.mode; S.phase = 'play'; hide(); render(); }));
+$('balls').addEventListener('click', e => {
+  const b = e.target.closest('.ball'); if (!b || S.mode !== 'self' || S.phase !== 'play' || alive().length < 2) return;
+  if (pop(+b.dataset.id) === 1) later(finish, 650);
+});
+$('list').addEventListener('click', e => {
+  const b = e.target.closest('[data-rm]'); if (!b) return;
+  S.wishes = S.wishes.filter(w => w.id !== +b.dataset.rm); hide(); render();
+});
+$('addForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const n = $('fName').value.trim(); let h = $('fLink').value.trim();
+  if (!n || S.wishes.length >= MAX || anyPopped()) return;
+  if (h && !/^https?:\/\//i.test(h)) h = 'https://' + h;
+  S.wishes.push(mk(n, h)); hide(); $('fName').value = ''; $('fLink').value = ''; $('fName').focus(); render();
+});
+$('fateBtn').addEventListener('click', () => { sheet = false; placePanel(); startFate(); });
+$('sheetBtn').addEventListener('click', () => { sheet = !sheet; placePanel(); });
+$('againBtn').addEventListener('click', () => reset(false));
+$('replayBtn').addEventListener('click', () => reset(false));
+$('modeBtn').addEventListener('click', () => reset(true));
+$('shareBtn').addEventListener('click', () => {
+  const a = alive()[0]; if (!a) return;
+  const txt = `Я довго не міг(ла) обрати, тож вирішила ялинка Wish БАХ: на Новий рік хочу «${a.name}». Натяк зрозумілий?${a.href ? ' ' + a.href : ''}`;
+  const toast = m => { const t = $('toast'); t.textContent = m; t.style.display = 'block'; later(() => t.style.display = 'none', 2600); };
+  (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('СКОПІЙОВАНО! КИДАЙ У ЧАТ'), () => toast('НЕ ВИЙШЛО СКОПІЮВАТИ'));
+});
+
+/* трусити ялинку мишкою */
+let drag = null;
+treeEl.addEventListener('pointerdown', e => {
+  if (S.phase !== 'play' || S.fate) return;
+  if (S.mode === 'self' && e.target.closest('.ball')) return;
+  drag = {x: e.clientX, last: e.clientX, moved: 0}; treeEl.classList.add('drag'); treeEl.setPointerCapture(e.pointerId); render();
+});
+treeEl.addEventListener('pointermove', e => {
+  if (!drag) return;
+  drag.moved += Math.abs(e.clientX - drag.last) / scale; drag.last = e.clientX;
+  treeEl.style.transform = `rotate(${Math.max(-9, Math.min(9, (e.clientX - drag.x) / scale * .06))}deg)`;
+});
+const release = () => {
+  if (!drag) return; const moved = drag.moved; drag = null;
+  treeEl.classList.remove('drag'); treeEl.style.transform = ''; render();
+  if (S.mode === 'fate' && moved > 80) startFate();
+};
+treeEl.addEventListener('pointerup', release); treeEl.addEventListener('pointercancel', release);
+
+hide(); render(); type();
+}
+</script>
+</body>
+</html>
